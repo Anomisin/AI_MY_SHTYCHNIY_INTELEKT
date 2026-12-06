@@ -14,6 +14,8 @@ NOTES_FILE = os.path.join(BASE_DIR, "notes.txt")
 TOPICS = {
     "add_note": ["запиши", "запам'ятай"],
     "favorite": ["моя улюблена тема"],
+    "count_notes": ["скільки нотаток"],
+    "delete_note": ["видали нотатку"],
     "exit": ["вихід", "стоп", "бувай", "биби"],  # лише точний збіг усього рядка
     "help": ["допомога", "help", "що вмієш"],
     "read_notes": ["прочитай мої нотатки", "мої нотатки"],
@@ -116,6 +118,49 @@ def do_read_notes(user_text):
     return "Твої нотатки:\n" + "\n".join(numbered)
 
 
+def read_note_lines():
+    """Повертає список непорожніх рядків notes.txt або None, якщо файлу немає."""
+    if not os.path.exists(NOTES_FILE):
+        return None
+    with open(NOTES_FILE, "r", encoding="utf-8") as f:
+        return [ln for ln in f.read().splitlines() if ln.strip()]
+
+
+def do_count_notes(user_text):
+    lines = read_note_lines()
+    if lines is None:
+        return "Файлу з нотатками ще немає. Нотаток: 0."
+    if not lines:
+        return "Файл порожній. Нотаток: 0."
+    return f"Нотаток: {len(lines)}."
+
+
+def do_delete_note(user_text):
+    lines = read_note_lines()
+    if lines is None:
+        return "Файлу з нотатками ще немає, видаляти нічого."
+    if not lines:
+        return "Файл порожній, видаляти нічого."
+
+    text = normalize(user_text)
+    pos = text.find("видали нотатку")
+    arg = text[pos + len("видали нотатку"):].strip(" №#:.")
+    if not arg:
+        return "Вкажи номер: видали нотатку 2"
+    try:
+        n = int(arg)
+    except ValueError:
+        return f"«{arg}» — не номер. Напиши: видали нотатку 2"
+    if n < 1 or n > len(lines):
+        return f"Нотатки №{n} немає. Доступні номери: від 1 до {len(lines)}."
+
+    removed = lines.pop(n - 1)
+    with open(NOTES_FILE, "w", encoding="utf-8") as f:
+        for ln in lines:
+            f.write(ln + "\n")
+    return f"Видалив нотатку №{n}: {removed}"
+
+
 def do_clear_notes(user_text):
     if os.path.exists(NOTES_FILE):
         os.remove(NOTES_FILE)
@@ -159,7 +204,8 @@ def do_time(user_text):
 
 def do_help(user_text):
     return ("Вмію: привіт, як справи, мотив, жарт, котра година, "
-            "запиши ..., мої нотатки, очисти нотатки, як мене звати, "
+            "запиши ..., мої нотатки, скільки нотаток, видали нотатку N, "
+            "очисти нотатки, як мене звати, "
             "моя улюблена тема — ..., биби.")
 
 
@@ -173,6 +219,8 @@ ACTIONS = {
     "add_note": do_add_note,
     "read_notes": do_read_notes,
     "clear_notes": do_clear_notes,
+    "count_notes": do_count_notes,
+    "delete_note": do_delete_note,
     "my_name": do_my_name,
     "favorite": do_favorite,
 }
