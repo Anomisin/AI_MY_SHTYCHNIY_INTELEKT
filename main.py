@@ -1,48 +1,51 @@
+import json
+import os
 import random
 import time
+from datetime import datetime
 
 NAME = "Shadow Fiend"
 STYLE = "суворий"
 DELAY = 0.02
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+USER_FILE = os.path.join(BASE_DIR, "users.json")
+NOTES_FILE = os.path.join(BASE_DIR, "notes.txt")
 
 TOPICS = {
-    "exit": ["биби"],
-    "help": ["допомога", "help", "шо вмієш"],
-    "greeting": ["привіт"],
+    "add_note": ["запиши", "запам'ятай"],
+    "favorite": ["моя улюблена тема"],
+    "exit": ["вихід", "стоп", "бувай", "биби"],  # лише точний збіг усього рядка
+    "help": ["допомога", "help", "що вмієш"],
+    "read_notes": ["прочитай мої нотатки", "мої нотатки"],
+    "clear_notes": ["очисти нотатки"],
+    "my_name": ["як мене звати", "моє ім'я"],
+    "greeting": ["привіт", "вітаю", "добрий день"],
     "status": ["як справи"],
     "motivation": ["мотив"],
-    "joke": ["шутка"],
-    "film": ["фільм"],
-    "tip": ["порада"],
+    "time": ["котра година", "скільки часу"],
+    "joke": ["жарт", "анекдот", "пожартуй"],
 }
 
-GREETINGS = [
-    "Здоров турбо воїн",
-    "Ось і ти! страж перший",
-    "Вітаю! Допомогати не хочу",
-]
+GREETINGS = {
+    "бадьорий": ["Привіт, {name}! Починаємо?", "Вітаю, {name}!"],
+    "спокійний": ["Привіт, {name}. Я слухаю.", "Добрий день, {name}."],
+    "веселий": ["Хей-хей, {name}!", "Привіт, {name}! Анекдот?"],
+}
 
 MOTIVATION = [
-    "Кожен починав з турбо головне не сидіти на ньому довго!",
-    "Лп це шлях до чогось нового наприклад акаунту!",
+    "Кожен починав з турбо, головне — не сидіти на ньому довго!",
+    "ЛП — це шлях до чогось нового, наприклад акаунту!",
     "Маленький крок щодня — і за місяць ти титан.",
 ]
 
 JOKES = [
-    "Баг — це не помилка, а шанс",
+    "Баг — це не помилка, а шанс.",
     "Чому люди люблять темну сторону? Світло притягує Фантомку!",
 ]
 
-FILMS = [
-    "SEVEN - «Сім» — американський класичний трилер у стилі неонуару, знятий Девідом Фінчером за сценарієм Ендрю Кевіна Вокера. Стрічка розповідає про розслідування двома детективами-напарниками серії вбивств, які пов'язані із сімома смертними гріхами. У головних ролях — Бред Пітт, Морган Фрімен, Гвінет Пелтроу та Кевін Спейсі",
-    "Fight Club - «Бійці́вський клуб» — культовий американський художній фільм 1999 року. Це адаптація однойменного роману Чака Поланіка, опублікованого в 1996 році. Ідея проєкту належала продюсеру Лорі Зіскін, яка залучила до нього сценариста Джима Ульса і режисера Девіда Фінчера.",
-]
+STATUS = ["Зношу трон, а ти як?", "Тьма не питає дозволу. А ти як?"]
 
-RECOMMENDATIONS = [
-    "Ставте варди під цілі: Огляд має прикривати ваш фарм або допомагати тиснути на обрану ділянку карти.",
-    "Тренуйте добивання крипів: Золото за останні удари — головне джерело розвитку, але під час фарму герой вразливий.",
-    "Слідкуйте за рунами: Руни підсилення з’являються кожні 2 хвилини, а руни багатства — кожні 5 хвилин.",
-]
+user = {}
 
 
 def say(text):
@@ -53,41 +56,111 @@ def say(text):
     print()
 
 
-def analyze(user_text):
-    text = user_text.lower()
-    for topic, words in TOPICS.items():
-        for word in words:
-            if word in text:
-                return topic
-    return "unknown"
+# ---------- пам'ять: профіль користувача ----------
+def load_user():
+    if not os.path.exists(USER_FILE):
+        return None
+    try:
+        with open(USER_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return None
+    if isinstance(data, dict) and data.get("name"):
+        return data
+    return None
 
 
-def do_greeting():
-    return random.choice(GREETINGS)
+def save_user():
+    with open(USER_FILE, "w", encoding="utf-8") as f:
+        json.dump(user, f, ensure_ascii=False, indent=2)
 
 
-def do_status():
-    return "Зношу трон а ти як?"
+def first_meeting():
+    say("Привіт! Як тебе звати?")
+    name = input("Ти: ").strip() or "Вась"
+    user.update({
+        "name": name,
+        "favorite": None,
+        "mood": random.choice(list(GREETINGS)),
+        "visits": 1,
+    })
+    save_user()
+    say(f"Приємно познайомитись, {name}! Я запам'ятаю.")
 
 
-def do_motivation():
+# ---------- дії ----------
+def do_add_note(user_text):
+    text = normalize(user_text)
+    note = ""
+    for word in TOPICS["add_note"]:
+        pos = text.find(word)
+        if pos != -1:
+            note = user_text.strip()[pos + len(word):].strip(" :—-")
+            break
+    if not note:
+        return "Що записати? Напиши: запиши купити хліб"
+    stamp = datetime.now().strftime("%d.%m %H:%M")
+    with open(NOTES_FILE, "a", encoding="utf-8") as f:
+        f.write(f"{stamp} - {note}\n")
+    return "Нотатку збережено."
+
+
+def do_read_notes(user_text):
+    if not os.path.exists(NOTES_FILE):
+        return "Нотаток немає."
+    with open(NOTES_FILE, "r", encoding="utf-8") as f:
+        lines = f.read().strip().splitlines()
+    if not lines:
+        return "Нотаток немає."
+    numbered = [f"{i}. {ln}" for i, ln in enumerate(lines, 1)]
+    return "Твої нотатки:\n" + "\n".join(numbered)
+
+
+def do_clear_notes(user_text):
+    if os.path.exists(NOTES_FILE):
+        os.remove(NOTES_FILE)
+        return "Нотатки видалив."
+    return "Нотаток і так немає."
+
+
+def do_greeting(user_text):
+    phrase = random.choice(GREETINGS[user.get("mood", "спокійний")])
+    return phrase.format(name=user["name"])
+
+
+def do_my_name(user_text):
+    return f"Тебе звати {user['name']}."
+
+
+def do_favorite(user_text):
+    topic = normalize(user_text).split("тема", 1)[1].strip(" —-:")
+    if not topic:
+        return "Напиши: моя улюблена тема — космос"
+    user["favorite"] = topic
+    save_user()
+    return f"Запам'ятовую: тобі подобається {topic}."
+
+
+def do_status(user_text):
+    return random.choice(STATUS)
+
+
+def do_motivation(user_text):
     return random.choice(MOTIVATION)
 
 
-def do_joke():
+def do_joke(user_text):
     return random.choice(JOKES)
 
 
-def do_film():
-    return random.choice(FILMS)
+def do_time(user_text):
+    return "Зараз " + datetime.now().strftime("%H:%M")
 
 
-def do_tip():
-    return random.choice(RECOMMENDATIONS)
-
-
-def do_help():
-    return "Вмію: привіт, як справи, мотив, шутка, фільм, порада, биби."
+def do_help(user_text):
+    return ("Вмію: привіт, як справи, мотив, жарт, котра година, "
+            "запиши ..., мої нотатки, очисти нотатки, як мене звати, "
+            "моя улюблена тема — ..., биби.")
 
 
 ACTIONS = {
@@ -95,24 +168,64 @@ ACTIONS = {
     "status": do_status,
     "motivation": do_motivation,
     "joke": do_joke,
-    "film": do_film,
-    "tip": do_tip,
+    "time": do_time,
     "help": do_help,
+    "add_note": do_add_note,
+    "read_notes": do_read_notes,
+    "clear_notes": do_clear_notes,
+    "my_name": do_my_name,
+    "favorite": do_favorite,
 }
 
 
+def normalize(text):
+    """нижній регістр + усі види апострофів (’ ʼ `) -> '"""
+    text = text.lower()
+    for ch in ("’", "ʼ", "`", "‘"):
+        text = text.replace(ch, "'")
+    return text
+
+
+def analyze(user_text):
+    text = normalize(user_text)
+    for topic, words in TOPICS.items():
+        if topic == "exit":
+            if text.strip(" !.?") in words:
+                return "exit"
+            continue
+        for word in words:
+            if word in text:
+                return topic
+    return "unknown"
+
+
 def main():
-    say(f"Привіт! Я твій {STYLE} помічник.")
-    say("напиши «допомога», щоб побачити команди")
+    loaded = load_user()
+    if not loaded:
+        first_meeting()
+    else:
+        user.update(loaded)
+        user["visits"] = user.get("visits", 0) + 1
+        save_user()
+        say(f"З поверненням, {user['name']}! Візит №{user['visits']}.")
+        if user.get("favorite"):
+            say(f"Пам'ятаю, тобі подобається {user['favorite']}.")
+
+    say("Напиши «допомога», щоб побачити команди.")
     while True:
-        user_text = input("Ти: ")
+        try:
+            user_text = input("Ти: ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            say("биби!")
+            break
         topic = analyze(user_text)
         if topic == "exit":
             say("биби!")
             break
         action = ACTIONS.get(topic)
         if action:
-            say(action())
+            say(action(user_text))
         else:
             say("Я цього ще не вмію. Напиши «допомога».")
 
