@@ -14,6 +14,7 @@ NOTES_FILE = os.path.join(BASE_DIR, "notes.txt")
 TOPICS = {
     "add_note": ["запиши", "запам'ятай"],
     "favorite": ["моя улюблена тема"],
+    "color": ["мій улюблений колір"],
     "count_notes": ["скільки нотаток"],
     "delete_note": ["видали нотатку"],
     "exit": ["вихід", "стоп", "бувай", "биби"],  # лише точний збіг усього рядка
@@ -83,6 +84,7 @@ def first_meeting():
     user.update({
         "name": name,
         "favorite": None,
+        "color": None,
         "mood": random.choice(list(GREETINGS)),
         "visits": 1,
     })
@@ -186,6 +188,15 @@ def do_favorite(user_text):
     return f"Запам'ятовую: тобі подобається {topic}."
 
 
+def do_color(user_text):
+    color = normalize(user_text).split("колір", 1)[1].strip(" —-:.!")
+    if not color:
+        return "Напиши: мій улюблений колір — синій"
+    user["color"] = color
+    save_user()
+    return f"Запам'ятовую: твій улюблений колір — {color}."
+
+
 def do_status(user_text):
     return random.choice(STATUS)
 
@@ -206,7 +217,7 @@ def do_help(user_text):
     return ("Вмію: привіт, як справи, мотив, жарт, котра година, "
             "запиши ..., мої нотатки, скільки нотаток, видали нотатку N, "
             "очисти нотатки, як мене звати, "
-            "моя улюблена тема — ..., биби.")
+            "моя улюблена тема — ..., мій улюблений колір — ..., биби.")
 
 
 ACTIONS = {
@@ -223,6 +234,7 @@ ACTIONS = {
     "delete_note": do_delete_note,
     "my_name": do_my_name,
     "favorite": do_favorite,
+    "color": do_color,
 }
 
 
@@ -258,6 +270,8 @@ def main():
         say(f"З поверненням, {user['name']}! Візит №{user['visits']}.")
         if user.get("favorite"):
             say(f"Пам'ятаю, тобі подобається {user['favorite']}.")
+        if user.get("color"):
+            say(f"Пам'ятаю, твій колір — {user['color']}.")
 
     say("Напиши «допомога», щоб побачити команди.")
     while True:
